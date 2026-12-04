@@ -34,7 +34,7 @@ function SettingsPage() {
   const [resetPending, setResetPending] = useState(false);
 
   function update(patch: Partial<Settings>) {
-    setVoltara((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+    void setVoltara((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
     setFeedback("");
     setError("");
   }
@@ -55,7 +55,7 @@ function SettingsPage() {
     try {
       const parsed = parseBackup(await file.text());
       if (getCloudStatus().phase !== "local") throw new Error("Casa conectada durante a importação.");
-      setVoltara(parsed);
+      if (!await setVoltara(parsed)) return;
       setResetPending(false);
       setError("");
       setFeedback("Backup importado. Previsões e histórico de gastos restaurados.");
@@ -65,20 +65,22 @@ function SettingsPage() {
     }
   }
 
-  function cleanExamples() {
+  async function cleanExamples() {
     if (getCloudStatus().phase !== "local") return;
-    setVoltara(removeLegacyExamples);
+    setFeedback("");
+    if (!await setVoltara(removeLegacyExamples)) return;
     setError("");
     setFeedback("Exemplos iniciais removidos. Seus lançamentos e aparelhos editados foram mantidos.");
   }
 
-  function reset() {
+  async function reset() {
     if (getCloudStatus().phase !== "local") { setError("Saia da casa compartilhada antes de restaurar os dados locais."); return; }
     if (!resetPending) {
       setResetPending(true);
       return;
     }
-    setVoltara(defaultState());
+    setFeedback("");
+    if (!await setVoltara(defaultState())) return;
     setResetPending(false);
     setError("");
     setFeedback("Configurações e dados locais restaurados para os valores iniciais.");
@@ -132,7 +134,7 @@ function SettingsPage() {
             </div>
             <NumField label="Incerteza da parcela desconhecida" unit="%" min={0} max={100} step={5}
               value={Math.round(state.residualUncertainty * 100)}
-              onChange={(v) => setVoltara((prev) => ({ ...prev, residualUncertainty: v / 100 }))}
+              onChange={(v) => void setVoltara((prev) => ({ ...prev, residualUncertainty: v / 100 }))}
               hint="Uma faixa maior reconhece a incerteza de aparelhos e taxas não identificados." />
             <p className="text-xs leading-relaxed text-muted-foreground">
               Se você cadastrar uma conta posterior em Contas, ela será usada para recalibrar

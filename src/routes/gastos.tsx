@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarDays, Download, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
 } from "@/lib/voltara/expenses";
 import { currentMonthKey, money, monthLong, uid } from "@/lib/voltara/format";
 import { HOUSE_ROOMS, isHouseRoom, roomName, suggestedRoom, type HouseRoomId } from "@/lib/voltara/rooms";
+import { removeExpenseAndUnlink } from "@/lib/voltara/shopping-expense";
 import { setVoltara, useVoltara } from "@/lib/voltara/store";
 import type { DailyExpense } from "@/lib/voltara/types";
 
@@ -42,6 +43,8 @@ function ExpensesPage() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const saving = useRef(false);
+  const originalExpense = useRef<DailyExpense | null>(null);
 
   const today = localDateKey();
   const records = expensesForMonth(state.expenses, selectedMonth);
@@ -56,6 +59,7 @@ function ExpensesPage() {
   }
 
   function clearForm() {
+    originalExpense.current = null;
     setEditingId(null);
     setDate(localDateKey());
     setNote("");
@@ -64,8 +68,9 @@ function ExpensesPage() {
     setError("");
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving.current) return;
     if (editingId && !state.expenses.some(item => item.id === editingId)) {
       setError("Este gasto foi removido em outro aparelho. Cancele a edição antes de cadastrar novamente."); setFeedback(""); return;
     }
@@ -95,12 +100,26 @@ function ExpensesPage() {
       ...(room ? { room } : {}),
     };
     // Um mesmo dia pode conter quantas despesas forem necessárias.
-    setVoltara((previous) => ({
-      ...previous,
-      expenses: editingId
-        ? previous.expenses.map((existing) => existing.id === editingId ? item : existing)
-        : [...previous.expenses, item],
-    }));
+    setFeedback("");
+    saving.current = true;
+    const original = originalExpense.current;
+    const saved = await setVoltara((previous) => {
+      const existing = editingId ? previous.expenses.find(e => e.id === editingId) : undefined;
+      if (editingId && !existing) {
+        throw Error("O gasto foi excluído em outra aba. Cancele a edição para cadastrar um novo.");
+      }
+      if (editingId && original && existing && (existing.amount !== original.amount || existing.date !== original.date || existing.note !== original.note || existing.room !== original.room)) {
+        throw Error("O gasto mudou em outra aba. Reabra a edição pelo histórico antes de salvar.");
+      }
+      return {
+        ...previous,
+        expenses: editingId
+          ? previous.expenses.map((existing) => existing.id === editingId ? item : existing)
+          : [...previous.expenses, item],
+      };
+    });
+    saving.current = false;
+    if (!saved) return;
     setSelectedMonth(date.slice(0, 7));
     setPendingDelete(null);
     setFeedback(editingId ? "Gasto atualizado com sucesso." : "Gasto registrado com sucesso.");
@@ -108,6 +127,7 @@ function ExpensesPage() {
   }
 
   function beginEdit(item: DailyExpense) {
+    originalExpense.current = item;
     setEditingId(item.id);
     setDate(item.date);
     setNote(item.note);
@@ -118,15 +138,13 @@ function ExpensesPage() {
     setFeedback("Editando o lançamento. Salve para confirmar.");
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
     if (pendingDelete !== id) {
       setPendingDelete(id);
       return;
     }
-    setVoltara((previous) => ({
-      ...previous,
-      expenses: previous.expenses.filter((item) => item.id !== id),
-    }));
+    setFeedback("");
+    if (!await setVoltara((previous) => removeExpenseAndUnlink(previous, id))) return;
     if (editingId === id) clearForm();
     setPendingDelete(null);
     setFeedback("Gasto excluído.");

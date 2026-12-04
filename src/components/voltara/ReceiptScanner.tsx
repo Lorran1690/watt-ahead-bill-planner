@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from "react";
+import {useRef,useState,type FormEvent} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Panel,Notice} from "@/components/voltara/ui";
@@ -23,6 +23,7 @@ export function ReceiptScanner({initialFile=null}:{initialFile?:File|null} = {})
  const sync=useCloudStatus();
  const [file,setFile]=useState<File|null>(initialFile);
  const [busy,setBusy]=useState(false);
+ const writing=useRef(false);
  const [progress,setProgress]=useState("");
  const [error,setError]=useState("");
  const [text,setText]=useState("");
@@ -50,15 +51,16 @@ export function ReceiptScanner({initialFile=null}:{initialFile?:File|null} = {})
   }catch(e){setError(e instanceof Error?e.message:"Falha no reconhecimento local.");}
   finally{await worker?.terminate().catch(()=>{});setBusy(false);}
  }
- function save(e:FormEvent){
+ async function save(e:FormEvent){
   e.preventDefault();setError("");
-  if(!ready||saved||busy)return;
+  if(!ready||saved||busy||writing.current)return;
   if(sync.phase==="connecting"||sync.phase==="empty"||sync.phase==="error"){setError("Confirme a sincronização da casa antes de salvar a leitura.");return;}
   const value=parseCents(amount);
   if(!value||!validDate(date)||name.length>120){setError("Confira data, valor e estabelecimento.");return;}
   if(!window.confirm("Salvar somente os campos conferidos? O texto da imagem não será compartilhado."))return;
+  writing.current=true;
   try{
-   setVoltara(s=>{
+   if(!await setVoltara(s=>{
     const month=date.slice(0,7);
     if(kind==="expense"){
       if(s.expenses.length>=10000)throw Error("Limite de gastos atingido.");
@@ -70,9 +72,10 @@ export function ReceiptScanner({initialFile=null}:{initialFile?:File|null} = {})
     }
     if(s.waterBills.some(b=>b.month===month)||s.waterBills.length>=240)throw Error("Já existe fatura de água deste mês ou limite atingido. Revise na aba Conta de Água.");
     return {...s,waterBills:[...s.waterBills,{id:"water-"+month,month,value:value/100,note:name.trim()}]};
-   });
+   }))return;
    setSaved(true);setReady(false);setFile(null);setText("");setAmount("");setName("");setDate("");setProgress("Registro salvo.");
   }catch(e){setError(e instanceof Error?e.message:"Erro ao salvar.");}
+  finally{writing.current=false;}
  }
  return <Panel title="Scanner de notas e contas" hint="Reconhecimento experimental em português, executado no dispositivo.">
   <Notice>A imagem e o texto bruto não são enviados ao Supabase nem a uma API de IA. Apenas os campos confirmados entram nos seus registros. Não confie automaticamente nos resultados.</Notice>

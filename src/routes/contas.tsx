@@ -29,7 +29,7 @@ function Contas() {
   const bills = [...state.bills].sort((a, b) => b.month.localeCompare(a.month));
   const reference = calibrate(state);
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!state.bills.some(b => b.month === month) && state.bills.length >= 240) { setError("Limite de 240 contas de luz atingido."); return; }
     const amount = Number(value.replace(",", "."));
@@ -46,8 +46,13 @@ function Contas() {
       return;
     }
 
-    setVoltara((previous) => {
+    setFeedback("");
+    const formBill = bills.find(b => b.month === month);
+    if (!await setVoltara((previous) => {
       const existing = previous.bills.find((b) => b.month === month);
+      if (existing?.id !== formBill?.id || existing?.value !== formBill?.value || existing?.kwh !== formBill?.kwh) {
+        throw Error("A fatura mudou em outra aba. Confira a versão no histórico antes de salvar.");
+      }
       const bill = {
         id: existing?.id ?? "bill-" + month,
         month,
@@ -60,7 +65,7 @@ function Contas() {
           ? previous.bills.map((b) => b.month === month ? bill : b)
           : [...previous.bills, bill],
       };
-    });
+    })) return;
     setError("");
     setPendingDelete(null);
     setFeedback("Fatura salva. As previsões foram recalculadas automaticamente.");
@@ -79,12 +84,13 @@ function Contas() {
     setPendingDelete(null);
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
     if (pendingDelete !== id) {
       setPendingDelete(id);
       return;
     }
-    setVoltara((previous) => ({ ...previous, bills: previous.bills.filter((b) => b.id !== id) }));
+    setFeedback("");
+    if (!await setVoltara((previous) => ({ ...previous, bills: previous.bills.filter((b) => b.id !== id) }))) return;
     setPendingDelete(null);
     setFeedback("Fatura excluída. As previsões foram recalculadas.");
     setError("");
@@ -166,7 +172,7 @@ function Contas() {
                             {bill.kwh === undefined ? "Consumo não informado" : kwh(bill.kwh)}
                           </p>
                         </div>
-                        {state.settings.tariff > 0 && <div className="min-w-0 text-left text-xs sm:text-right">
+                        {state.settings.tariff > 0 && comparison.predicted > 0 && <div className="min-w-0 text-left text-xs sm:text-right">
                           <p className="text-muted-foreground">Estimativa comparativa</p>
                           <p className="break-words text-base font-medium tabular">{money(comparison.predicted)}</p>
                           <p className="text-muted-foreground">Desvio: {pct(comparison.pct)}</p>

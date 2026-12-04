@@ -19,7 +19,7 @@ function Habits() {
   const month = currentMonthKey();
 
   function edit(id: string, transform: (appliance: Appliance) => Appliance) {
-    setVoltara((prev) => ({
+    void setVoltara((prev) => ({
       ...prev,
       appliances: prev.appliances.map((a) => a.id === id ? transform(a) : a),
     }));

@@ -9,14 +9,22 @@ const n = (v: number) => v.toFixed(2).replace(".", ",");
 
 export function projectionCsv(state: VoltaraState, from: MonthKey): string {
   const rows = [["mes", "dias", "kwh_min", "kwh_central", "kwh_max", "rs_min", "rs_central", "rs_max"].map(esc).join(";")];
-  for (const f of projection(state, from, 13)) rows.push([f.month, f.days, n(f.kwhMin), n(f.kwh), n(f.kwhMax), n(f.costMin), n(f.cost), n(f.costMax)].map(esc).join(";"));
+  for (const f of projection(state, from, 13)) {
+    const known = f.kwh > 0;
+    const priced = state.settings.tariff > 0 && (known || state.settings.fixedCharges > 0);
+    rows.push([f.month, f.days,
+      ...(known ? [n(f.kwhMin), n(f.kwh), n(f.kwhMax)] : ["", "", ""]),
+      ...(priced ? [n(f.costMin), n(f.cost), n(f.costMax)] : ["", "", ""]),
+    ].map(esc).join(";"));
+  }
   return rows.join("\n");
 }
 export function historyCsv(state: VoltaraState): string {
   const rows = [["competencia", "valor_rs", "kwh", "previsto_rs", "erro_rs"].map(esc).join(";")];
   for (const b of [...state.bills].sort((a, b) => a.month.localeCompare(b.month))) {
     const e = billError(state, b);
-    rows.push([b.month, n(b.value), b.kwh ? n(b.kwh) : "", n(e.predicted), n(e.error)].map(esc).join(";"));
+    const priced = state.settings.tariff > 0 && e.predicted > 0;
+    rows.push([b.month, n(b.value), b.kwh ? n(b.kwh) : "", priced ? n(e.predicted) : "", priced ? n(e.error) : ""].map(esc).join(";"));
   }
   return rows.join("\n");
 }
