@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { applianceKwh, forecastMonth } from "@/lib/voltara/calc";
-import { defaultAppliances, PRESETS } from "@/lib/voltara/defaults";
+import { PRESETS } from "@/lib/voltara/defaults";
 import { currentMonthKey, kwh, money, uid } from "@/lib/voltara/format";
 import { setVoltara, useVoltara } from "@/lib/voltara/store";
 import type { Appliance } from "@/lib/voltara/types";
@@ -115,7 +115,7 @@ function AppliancesPage() {
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold">{a.name}</h2>
                   <p className="text-xs text-muted-foreground">
-                    {kwh(applianceKwh(a, month))} neste mês • {money(applianceKwh(a, month) * state.settings.tariff)}
+                    {kwh(applianceKwh(a, month))} neste mês{state.settings.tariff > 0 && ` • ${money(applianceKwh(a, month) * state.settings.tariff)}`}
                   </p>
                 </div>
               </div>
@@ -204,11 +204,6 @@ function AppliancesPage() {
         </div>
       </Panel>
 
-      {state.appliances.length === 0 && (
-        <Button variant="outline" onClick={() => setVoltara((prev) => ({ ...prev, appliances: defaultAppliances() }))}>
-          Restaurar aparelhos iniciais
-        </Button>
-      )}
     </div>
   );
 }

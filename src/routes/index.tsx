@@ -27,7 +27,9 @@ function Dashboard() {
   const f = forecastMonth(state, now, { calibration: conf.calibration, extraUncertainty: conf.extra });
   const proj = projection(state, addMonths(now, 1), 12);
   const ref = conf.calibration.billValue;
-  const delta = ref > 0 ? (f.cost - ref) / ref : null;
+  const hasTariff = state.settings.tariff > 0;
+  const hasForecast = hasTariff && (f.items.length > 0 || state.settings.fixedCharges > 0);
+  const delta = hasForecast && ref > 0 ? (f.cost - ref) / ref : null;
   const counts = dayTypeCounts(now);
   const waterThisMonth = state.waterBills.find((bill) => bill.month === now);
   const items = [...f.items].sort((a, b) => Number(!!a.residual) - Number(!!b.residual) || b.kwh - a.kwh);
@@ -42,8 +44,10 @@ function Dashboard() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 w-full sm:w-auto">
             <p className="text-sm capitalize text-muted-foreground">Previsão para {monthLong(now)}</p>
-            <p className="mt-1 break-words font-display text-[clamp(2rem,8.7vw,3.75rem)] font-semibold leading-tight tracking-tight tabular">{money(f.cost)}</p>
-            <p className="mt-2 break-words text-sm text-muted-foreground">Faixa provável <span className="text-foreground tabular">{money(f.costMin)} – {money(f.costMax)}</span></p>
+            <p className="mt-1 break-words font-display text-[clamp(2rem,8.7vw,3.75rem)] font-semibold leading-tight tracking-tight tabular">{hasForecast ? money(f.cost) : "Sem previsão"}</p>
+            {hasForecast ? <p className="mt-2 break-words text-sm text-muted-foreground">Faixa provável <span className="text-foreground tabular">{money(f.costMin)} – {money(f.costMax)}</span></p> : <p className="mt-2 text-sm text-muted-foreground">
+              <Link to="/configuracoes" className="underline">Informe a tarifa</Link> e <Link to="/aparelhos" className="underline">cadastre seus aparelhos</Link> para calcular a previsão.
+            </p>}
           </div>
           <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
             <span className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium tabular", delta !== null && delta > 0 ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success")}>
@@ -57,7 +61,7 @@ function Dashboard() {
         <div className="mt-6 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat label="Consumo" value={kwh(f.kwh, 0)} sub={`${num(f.kwhMin, 0)}–${num(f.kwhMax, 0)} kWh`} />
           <Stat label="Dias" value={f.days} sub={`${counts.weekday} úteis · ${counts.saturday} sáb · ${counts.sunday} dom`} />
-          <div className="col-span-2 sm:col-span-1"><Stat label="Tarifa" value={money(state.settings.tariff)} sub="por kWh (estimada)" /></div>
+          <div className="col-span-2 sm:col-span-1"><Stat label="Tarifa" value={hasTariff ? money(state.settings.tariff) : "Não informada"} sub={hasTariff ? "por kWh (estimada)" : undefined} /></div>
         </div>
       </section>
 
@@ -88,7 +92,7 @@ function Dashboard() {
                 <ApplianceIcon name={it.icon} className="size-4 shrink-0 text-muted-foreground" />
                 <span className={cn("min-w-0 flex-1 truncate", it.residual && "italic text-muted-foreground")}>{it.name}</span>
                 <span className="hidden shrink-0 tabular text-muted-foreground sm:inline">{num(it.kwh, 1)} kWh</span>
-                <span className="shrink-0 text-right tabular">{money(it.cost)}</span>
+                <span className="shrink-0 text-right tabular">{hasTariff ? money(it.cost) : "—"}</span>
               </li>
             ))}
             {state.settings.fixedCharges > 0 && (
@@ -98,7 +102,7 @@ function Dashboard() {
         </Panel>
 
         <Panel title="Próximos 12 meses" hint="Valor central, faixa sombreada e linha tracejada da conta de referência" className="lg:col-span-3">
-          <ProjectionChart data={proj} type={state.settings.chartType} showRange={state.settings.showRange} reference={ref} />
+          {hasForecast ? <ProjectionChart data={proj} type={state.settings.chartType} showRange={state.settings.showRange} reference={ref} /> : <p className="text-sm text-muted-foreground">Sem dados para projetar valores.</p>}
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-xs">
             {proj.map((p) => (
               <div key={p.month} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-center">

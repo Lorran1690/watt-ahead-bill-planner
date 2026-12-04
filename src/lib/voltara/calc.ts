@@ -100,16 +100,22 @@ export interface Calibration {
 export function calibrate(state: VoltaraState, excludeBillId?: string): Calibration {
   const { settings } = state;
   type Src = { source: "reference" | "bill"; month: MonthKey; value: number; kwh?: number };
-  const sources: Src[] = [{ source: "reference", month: settings.referenceMonth, value: settings.referenceValue }];
+  const sources: Src[] = settings.referenceValue > 0
+    ? [{ source: "reference", month: settings.referenceMonth, value: settings.referenceValue }] : [];
   for (const b of state.bills) {
     if (b.id === excludeBillId) continue;
     sources.push({ source: "bill", month: b.month, value: b.value, ...(b.kwh ? { kwh: b.kwh } : {}) });
   }
   // mais recente; empate → conta do histórico vence a referência
   sources.sort((a, b) => monthDiff(b.month, a.month) || (a.source === b.source ? 0 : a.source === "bill" ? 1 : -1));
-  const latest = sources[sources.length - 1]!;
+  const latest = sources[sources.length - 1];
+  if (!latest) return {
+    source: "reference", month: "0001-01", billValue: 0, billKwh: 0,
+    kwhFromBill: false, modelKwh: 0, residualPerDay: 0, overshoot: false,
+  };
   const kwhFromBill = !!latest.kwh && latest.kwh > 0;
-  const billKwh = kwhFromBill ? latest.kwh! : Math.max(0, latest.value - settings.fixedCharges) / Math.max(0.01, settings.tariff);
+  const canEstimateKwh = kwhFromBill || settings.tariff > 0;
+  const billKwh = kwhFromBill ? latest.kwh! : settings.tariff > 0 ? Math.max(0, latest.value - settings.fixedCharges) / settings.tariff : 0;
   const m = modelKwh(state.appliances, latest.month);
   const diff = billKwh - m;
   return {
@@ -120,7 +126,7 @@ export function calibrate(state: VoltaraState, excludeBillId?: string): Calibrat
     kwhFromBill,
     modelKwh: m,
     residualPerDay: Math.max(0, diff) / daysInMonth(latest.month),
-    overshoot: diff < 0,
+    overshoot: canEstimateKwh && diff < 0,
   };
 }
 
@@ -172,8 +178,8 @@ export function forecastMonth(state: VoltaraState, k: MonthKey, opts: ForecastOp
 /** Confiança cai com o tempo desde a última conta informada. */
 export function confidence(state: VoltaraState, now: MonthKey) {
   const cal = calibrate(state);
-  const months = Math.max(0, monthDiff(cal.month, now));
-  const level: "alta" | "média" | "baixa" = months <= 2 && cal.kwhFromBill ? "alta" : months <= 5 ? "média" : "baixa";
+  const months = cal.billValue ? Math.max(0, monthDiff(cal.month, now)) : 0;
+  const level: "alta" | "média" | "baixa" = !cal.billValue ? "baixa" : months <= 2 && cal.kwhFromBill ? "alta" : months <= 5 ? "média" : "baixa";
   const extra = Math.min(0.25, Math.max(0, months - 2) * 0.03);
   return { level, months, extra, calibration: cal };
 }
@@ -183,7 +189,7 @@ export function projection(state: VoltaraState, from: MonthKey, count: number): 
   const out: Forecast[] = [];
   for (let i = 0; i < count; i++) {
     const k = addMonths(from, i);
-    const extra = Math.min(0.25, Math.max(0, monthDiff(cal.month, k) - 2) * 0.03);
+    const extra = Math.min(0.25, (cal.billValue ? Math.max(0, monthDiff(cal.month, k) - 2) : 0) * 0.03);
     out.push(forecastMonth(state, k, { calibration: cal, extraUncertainty: extra }));
   }
   return out;

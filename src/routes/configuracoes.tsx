@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Notice, NumField, PageHeader, Panel } from "@/components/voltara/ui";
+import { removeLegacyExamples } from "@/lib/voltara/legacy-examples";
 import { defaultState } from "@/lib/voltara/defaults";
 import { download, expensesCsv, historyCsv, projectionCsv, waterHistoryCsv } from "@/lib/voltara/export";
 import { currentMonthKey } from "@/lib/voltara/format";
@@ -64,6 +65,13 @@ function SettingsPage() {
     }
   }
 
+  function cleanExamples() {
+    if (getCloudStatus().phase !== "local") return;
+    setVoltara(removeLegacyExamples);
+    setError("");
+    setFeedback("Exemplos iniciais removidos. Seus lançamentos e aparelhos editados foram mantidos.");
+  }
+
   function reset() {
     if (getCloudStatus().phase !== "local") { setError("Saia da casa compartilhada antes de restaurar os dados locais."); return; }
     if (!resetPending) {
@@ -90,9 +98,9 @@ function SettingsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Energia e encargos" hint="Valores usados em todas as previsões">
           <div className="space-y-4">
-            <NumField label="Tarifa estimada total" unit="R$/kWh" min={0.01} max={20} step={0.01}
-              value={settings.tariff} onChange={(tariff) => update({ tariff: Math.max(0.01, tariff) })}
-              hint="Se a tarifa já incluir impostos e bandeiras, não os adicione novamente." />
+            <NumField label="Tarifa estimada total" unit="R$/kWh" min={0} max={20} step={0.01}
+              value={settings.tariff} onChange={(tariff) => update({ tariff: Math.max(0, tariff) })}
+              hint="Informe a tarifa da sua fatura. Zero significa não informada." />
             <NumField label="Encargos fixos adicionais" unit="R$/mês" min={0} max={5000} step={1}
               value={settings.fixedCharges} onChange={(fixedCharges) => update({ fixedCharges })}
               hint="Ex.: iluminação pública; informe apenas o que não estiver dentro da tarifa." />
@@ -113,8 +121,8 @@ function SettingsPage() {
           <div className="space-y-4">
             <NumField label="Valor da conta de referência" unit="R$" min={0} max={100000} step={0.01}
               value={settings.referenceValue}
-              onChange={(referenceValue) => update({ referenceValue })}
-              hint="O valor informado inicialmente foi R$ 220,00." />
+              onChange={(referenceValue) => update({ referenceValue, ...(referenceValue > 0 && !settings.referenceMonth ? { referenceMonth: currentMonthKey() } : {}) })}
+              hint="Opcional. Informe o valor de uma conta real, ou deixe em zero." />
             <div className="space-y-1.5">
               <Label htmlFor="reference-month">Mês da referência</Label>
               <Input id="reference-month" type="month" value={settings.referenceMonth}
@@ -188,6 +196,16 @@ function SettingsPage() {
           </div>
         </Panel>
       </div>
+
+      {!sharing && removeLegacyExamples(state) !== state && (
+        <Panel title="Dados de exemplo">
+          <p className="mb-3 text-sm text-muted-foreground">
+            Remova só os aparelhos iniciais que não foram editados e a referência padrão, se ainda estiver igual à original.
+            Contas, gastos e outros lançamentos são mantidos.
+          </p>
+          <Button type="button" variant="outline" onClick={cleanExamples}>Remover exemplos iniciais</Button>
+        </Panel>
+      )}
 
       <Panel title="Restaurar configurações iniciais" hint="Ação permanente para os dados deste navegador">
         <p className="mb-3 text-sm text-muted-foreground">

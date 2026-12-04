@@ -1,6 +1,6 @@
 # Voltara · Previsor da conta de luz
 
-Aplicativo web responsivo para estimar a fatura de energia em **R$ e kWh** a partir dos hábitos da casa, sem diário de consumo. O modelo de referência utiliza uma fatura inicial de R$ 220 e pode ser recalibrado com outras contas quando o usuário desejar.
+Aplicativo web responsivo para estimar a fatura de energia em **R$ e kWh** a partir dos hábitos da casa, sem diário de consumo. O perfil inicial vem vazio. Informe a tarifa e cadastre seus aparelhos ou uma fatura real para começar as estimativas.
 
 ## O que funciona
 
@@ -13,7 +13,7 @@ Aplicativo web responsivo para estimar a fatura de energia em **R$ e kWh** a par
 
 ## Importante: são estimativas, não leituras reais
 
-O Voltara **não acessa a concessionária, não monitora a tomada e não usa IA**. A tarifa (inicialmente R$ 1,35/kWh) e os consumos são hipóteses ajustáveis. A bateria da scooter usa kWh **por recarga**, não a potência do carregador multiplicada pelo número de horas conectado. Para geladeiras, o ideal é a etiqueta de consumo em kWh/mês.
+O Voltara **não acessa a concessionária, não monitora a tomada e não usa IA**. A tarifa e os consumos são informados por você e podem ser ajustados. A bateria da scooter usa kWh **por recarga**, não a potência do carregador multiplicada pelo número de horas conectado. Para geladeiras, o ideal é a etiqueta de consumo em kWh/mês.
 
 Consumo estimado:
 

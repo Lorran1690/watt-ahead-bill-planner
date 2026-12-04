@@ -1,4 +1,5 @@
 import { defaultState } from "./defaults";
+import { isUntouchedLegacyProfile } from "./legacy-examples";
 import type { Appliance, Bill, DailyExpense, Settings, VoltaraState, WaterBill } from "./types";
 import { isHouseRoom } from "./rooms";
 import { normalizeFinance } from "./finance";
@@ -99,10 +100,10 @@ export function normalizeState(raw: unknown): VoltaraState {
 
   const defaults = defaultState();
   const settings = { ...defaults.settings, ...raw.settings } as Settings;
-  if (!validNumber(settings.tariff, 0.01, 20) ||
+  if (!validNumber(settings.tariff, 0, 20) ||
       !validNumber(settings.fixedCharges, 0, 5000) ||
       !validNumber(settings.referenceValue, 0, 1_000_000) ||
-      !validMonth(settings.referenceMonth) ||
+      (!validMonth(settings.referenceMonth) && !(settings.referenceMonth === "" && settings.referenceValue === 0)) ||
       typeof settings.region !== "string" || settings.region.length > 100 ||
       (settings.billingDay !== null && (!Number.isInteger(settings.billingDay) || !validNumber(settings.billingDay, 1, 31))) ||
       !["bar", "area"].includes(settings.chartType) || typeof settings.showRange !== "boolean") {
@@ -141,7 +142,9 @@ export function loadState(kv: KV | null): VoltaraState {
   if (!kv) return defaultState();
   try {
     const saved = kv.getItem(STORAGE_KEY);
-    return saved ? normalizeState(JSON.parse(saved)) : defaultState();
+    if (!saved) return defaultState();
+    const state = normalizeState(JSON.parse(saved));
+    return isUntouchedLegacyProfile(state) ? defaultState() : state;
   } catch {
     return defaultState();
   }

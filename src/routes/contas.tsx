@@ -129,7 +129,7 @@ function Contas() {
         </Panel>
         <div className="space-y-4 lg:col-span-3">
           <Panel title="Referência atual" hint="Usada para ajustar a previsão">
-            <div className="grid gap-3 sm:grid-cols-2">
+            {reference.billValue === 0 ? <p className="text-sm text-muted-foreground">Nenhuma conta de referência cadastrada.</p> : <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border bg-background/60 p-4">
                 <p className="text-xs text-muted-foreground">Última referência</p>
                 <p className="mt-1 text-2xl font-semibold tabular">{money(reference.billValue)}</p>
@@ -137,12 +137,12 @@ function Contas() {
               </div>
               <div className="rounded-xl border bg-background/60 p-4">
                 <p className="text-xs text-muted-foreground">Energia de referência</p>
-                <p className="mt-1 text-2xl font-semibold tabular">{kwh(reference.billKwh)}</p>
+                <p className="mt-1 text-2xl font-semibold tabular">{reference.kwhFromBill || state.settings.tariff > 0 ? kwh(reference.billKwh) : "Não informada"}</p>
                 <p className="text-xs text-muted-foreground">
-                  {reference.kwhFromBill ? "Informada na fatura" : "Calculada pela tarifa estimada"}
+                  {reference.kwhFromBill ? "Informada na fatura" : state.settings.tariff > 0 ? "Calculada pela tarifa estimada" : "Informe o consumo ou a tarifa"}
                 </p>
               </div>
-            </div>
+            </div>}
             {reference.overshoot && <div className="mt-3">
               <Notice tone="warn">O consumo dos aparelhos é maior que o da fatura de referência. Revise os dados cadastrados.</Notice>
             </div>}
@@ -150,7 +150,7 @@ function Contas() {
           <Panel title="Histórico de faturas">
             {!bills.length ? (
               <p className="text-sm text-muted-foreground">
-                Nenhuma fatura adicionada. A previsão continua usando a referência inicial de {money(state.settings.referenceValue)}.
+                Nenhuma fatura adicionada.
               </p>
             ) : (
               <div className="space-y-3">
@@ -166,11 +166,11 @@ function Contas() {
                             {bill.kwh === undefined ? "Consumo não informado" : kwh(bill.kwh)}
                           </p>
                         </div>
-                        <div className="min-w-0 text-left text-xs sm:text-right">
+                        {state.settings.tariff > 0 && <div className="min-w-0 text-left text-xs sm:text-right">
                           <p className="text-muted-foreground">Estimativa comparativa</p>
                           <p className="break-words text-base font-medium tabular">{money(comparison.predicted)}</p>
                           <p className="text-muted-foreground">Desvio: {pct(comparison.pct)}</p>
-                        </div>
+                        </div>}
                       </div>
                       <div className="mt-3 flex flex-wrap justify-end gap-2">
                         <Button type="button" size="sm" variant="outline" onClick={() => edit(bill.id)}>Editar</Button>
