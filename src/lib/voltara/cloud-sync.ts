@@ -6,11 +6,10 @@ import { parseVoltaraConfirmationLink } from "./auth-link";
 import { diffSharedRecords, fromSharedRecords, toSharedRecords, overlayRecordChanges, type RecordChange, type SharedRecord } from "./cloud-records";
 import { journalKey, mergeJournal, readJournal, saveJournal } from "./sync-journal";
 import { defaultState } from "./defaults";
-import { getVoltaraSnapshot, setVoltara, subscribeVoltara } from "./store";
+import { getVoltaraSnapshot, replaceVoltaraFromCloud, SHARED_CACHE_KEY, subscribeVoltara } from "./store";
 import { parseBackup } from "./storage";
 
 const PERSONAL_BACKUP_KEY = "voltara:before-sharing:v1";
-const SHARED_CACHE_KEY = "voltara:shared-cache:v1";
 
 type SyncPhase = "local" | "connecting" | "online" | "empty" | "error";
 export interface CloudStatus {
@@ -164,8 +163,7 @@ function applyRemote(records: SharedRecord[]) {
   syncingFromRemote = true;
   try {
     retainLocalBackup();
-    try { window.localStorage.setItem(SHARED_CACHE_KEY, "yes"); } catch { /* armazenamento bloqueado */ }
-    setVoltara(validated);
+    replaceVoltaraFromCloud(validated, true);
     lastObserved = toSharedRecords(validated);
   } finally {
     syncingFromRemote = false;
@@ -419,8 +417,7 @@ export function disconnectAfterAuthLoss() {
     const previous = window.localStorage.getItem(PERSONAL_BACKUP_KEY);
     if (previous) restore = parseBackup(previous);
   } catch { /* não manter a casa anterior visível após sair */ }
-  setVoltara(restore);
-  try { window.localStorage.removeItem(SHARED_CACHE_KEY); } catch { /* armazenamento bloqueado */ }
+  replaceVoltaraFromCloud(restore, false);
   // Other tabs may still need the backup after an auth event.
 }
 

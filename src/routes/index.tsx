@@ -28,7 +28,7 @@ function Dashboard() {
   const proj = projection(state, addMonths(now, 1), 12);
   const ref = conf.calibration.billValue;
   const hasTariff = state.settings.tariff > 0;
-  const hasForecast = hasTariff && (f.items.length > 0 || state.settings.fixedCharges > 0);
+  const hasForecast = hasTariff && (f.kwh > 0 || state.settings.fixedCharges > 0);
   const delta = hasForecast && ref > 0 ? (f.cost - ref) / ref : null;
   const counts = dayTypeCounts(now);
   const waterThisMonth = state.waterBills.find((bill) => bill.month === now);
@@ -53,9 +53,9 @@ function Dashboard() {
             <span className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium tabular", delta !== null && delta > 0 ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success")}>
               {delta !== null && delta > 0 ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}{delta === null ? "Sem referência" : pct(delta) + " vs " + money(ref)}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs text-muted-foreground">
+            {hasForecast && ref > 0 && <span className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs text-muted-foreground">
               <ShieldCheck className="size-3.5 text-primary" /> Confiança {conf.level}
-            </span>
+            </span>}
           </div>
         </div>
         <div className="mt-6 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
@@ -103,27 +103,27 @@ function Dashboard() {
 
         <Panel title="Próximos 12 meses" hint="Valor central, faixa sombreada e linha tracejada da conta de referência" className="lg:col-span-3">
           {hasForecast ? <ProjectionChart data={proj} type={state.settings.chartType} showRange={state.settings.showRange} reference={ref} /> : <p className="text-sm text-muted-foreground">Sem dados para projetar valores.</p>}
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-xs">
+          {hasForecast && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-xs">
             {proj.map((p) => (
               <div key={p.month} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-center">
                 <p className="text-muted-foreground">{p.month.slice(5)}/{p.month.slice(2, 4)} · {p.days}d</p>
                 <p className="tabular">{money(p.cost)}</p>
               </div>
             ))}
-          </div>
+          </div>}
         </Panel>
       </div>
 
       <Panel title="Como esta estimativa é feita">
         <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
           <p>Somamos o consumo de cada aparelho com base nos hábitos cadastrados e nos {f.days} dias reais do mês. Aparelhos com etiqueta (geladeira) usam o kWh/mês informado; a scooter usa kWh por recarga na tomada.</p>
-          <p>
+          {ref > 0 ? <p>
             A diferença entre essa soma e a {cal.source === "bill" ? "última conta informada" : "conta de referência"} ({money(cal.billValue)}, {monthLong(cal.month)}) vira
             {" "}<strong className="text-foreground">“Outros aparelhos e encargos”</strong>{residual ? ` (≈ ${kwh(residual.kwh, 0)} neste mês)` : ""}: uma parcela desconhecida, não energia medida.
-            {!cal.kwhFromBill && " Como a conta não tem kWh informado, convertemos o valor pela tarifa estimada — impostos e bandeiras podem mudar o resultado."}
-          </p>
+            {!cal.kwhFromBill && (hasTariff ? " A conta não tem kWh informado: a estimativa usa a tarifa configurada." : " Para estimar o consumo desta conta, informe os kWh ou a tarifa.")}
+          </p> : <p>Nenhuma conta de referência foi cadastrada. A previsão considera só o que você configurou.</p>}
           {cal.overshoot && <Notice tone="warn">Os aparelhos cadastrados somam mais do que a conta de referência. Revise potências ou horas em Aparelhos/Hábitos.</Notice>}
-          {conf.level !== "alta" && <Notice tone="warn">Faz {conf.months} meses desde a última conta usada para calibrar; a faixa foi alargada. <Link to="/contas" className="underline">Informar uma conta</Link> melhora a precisão.</Notice>}
+          {ref > 0 && conf.months > 2 && <Notice tone="warn">Faz {conf.months} meses desde a última conta usada para calibrar; a faixa foi alargada. <Link to="/contas" className="underline">Informar uma conta</Link> melhora a precisão.</Notice>}
         </div>
       </Panel>
     </div>

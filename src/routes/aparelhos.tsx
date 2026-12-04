@@ -31,46 +31,49 @@ function AppliancesPage() {
   const month = currentMonthKey();
 
   function edit(id: string, update: (appliance: Appliance) => Appliance) {
-    setVoltara((prev) => ({
+    void setVoltara((prev) => ({
       ...prev,
       appliances: prev.appliances.map((a) => a.id === id ? update(a) : a),
     }));
     setFeedback("");
   }
 
-  function addPreset() {
+  async function addPreset() {
     if (state.appliances.length >= 100) { setFeedback("Limite de 100 aparelhos atingido."); return; }
     const source = PRESETS[Number(preset)];
     if (!source) return;
-    const newAppliance = { ...source, id: uid() } as Appliance;
-    setVoltara((prev) => ({ ...prev, appliances: [...prev.appliances, newAppliance] }));
-    setFeedback(source.name + " adicionado. Ajuste seu uso no cartão abaixo.");
+    const newAppliance = { ...source, id: uid(), enabled: false } as Appliance;
+    setFeedback("");
+    if (!await setVoltara((prev) => ({ ...prev, appliances: [...prev.appliances, newAppliance] }))) return;
+    setFeedback(source.name + " adicionado como modelo desativado. Revise os valores antes de ativar.");
   }
 
-  function addCustom() {
+  async function addCustom() {
     if (state.appliances.length >= 100) { setFeedback("Limite de 100 aparelhos atingido."); return; }
     const name = customName.trim();
     if (!name || name.length > 80) {
       setFeedback("Informe um nome de aparelho com até 80 caracteres.");
       return;
     }
-    const base = { id: uid(), name, icon: "plug", enabled: true, uncertainty: 0.25 };
+    const base = { id: uid(), name, icon: "plug", enabled: false, uncertainty: 0.25 };
     const newAppliance: Appliance = customKind === "monthly"
-      ? { ...base, kind: "monthly", kwhPerMonth: 30 }
+      ? { ...base, kind: "monthly", kwhPerMonth: 0 }
       : customKind === "perUse"
-        ? { ...base, kind: "perUse", kwhPerUse: 0.5, usesPerWeek: 3 }
-        : { ...base, kind: "power", watts: 100, hoursPerDay: 3, daysPerWeek: 7 };
-    setVoltara((prev) => ({ ...prev, appliances: [...prev.appliances, newAppliance] }));
+        ? { ...base, kind: "perUse", kwhPerUse: 0, usesPerWeek: 0 }
+        : { ...base, kind: "power", watts: 0, hoursPerDay: 0, daysPerWeek: 0 };
+    setFeedback("");
+    if (!await setVoltara((prev) => ({ ...prev, appliances: [...prev.appliances, newAppliance] }))) return;
     setCustomName("");
-    setFeedback("Aparelho adicionado. Os valores iniciais são exemplos: ajuste-os.");
+    setFeedback("Aparelho adicionado desativado. Informe o consumo e ative para incluir na previsão.");
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
     if (pendingDelete !== id) {
       setPendingDelete(id);
       return;
     }
-    setVoltara((prev) => ({ ...prev, appliances: prev.appliances.filter((a) => a.id !== id) }));
+    setFeedback("");
+    if (!await setVoltara((prev) => ({ ...prev, appliances: prev.appliances.filter((a) => a.id !== id) }))) return;
     setPendingDelete(null);
     setFeedback("Aparelho removido.");
   }
@@ -98,7 +101,7 @@ function AppliancesPage() {
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">Previsão total</p>
-          <p className="mt-1 text-2xl font-semibold tabular">{money(forecast.cost)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular">{state.settings.tariff > 0 && (forecast.kwh > 0 || state.settings.fixedCharges > 0) ? money(forecast.cost) : "Sem previsão"}</p>
         </div>
       </div>
 

@@ -47,7 +47,7 @@ function WaterPage() {
     setError("");
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingId && state.waterBills.length >= 240) { setError("Limite de 240 contas de água atingido."); return; }
     const amount = Number(value.trim().replace(",", "."));
@@ -81,12 +81,21 @@ function WaterPage() {
       ...(volume === undefined ? {} : { m3: volume }),
       ...(cleanNote ? { note: cleanNote } : {}),
     };
-    setVoltara((previousState) => ({
-      ...previousState,
-      waterBills: editingId
-        ? previousState.waterBills.map((item) => item.id === editingId ? bill : item)
-        : [...previousState.waterBills, bill],
-    }));
+    setFeedback("");
+    if (!await setVoltara((previousState) => {
+      if (editingId && !previousState.waterBills.some(item => item.id === editingId)) {
+        throw Error("A conta foi excluída em outra aba. Cancele a edição para cadastrar outra.");
+      }
+      if (previousState.waterBills.some(item => item.month === month && item.id !== editingId)) {
+        throw Error("Já existe uma conta de água neste mês. Edite a conta no histórico.");
+      }
+      return {
+        ...previousState,
+        waterBills: editingId
+          ? previousState.waterBills.map((item) => item.id === editingId ? bill : item)
+          : [...previousState.waterBills, bill],
+      };
+    })) return;
     setFeedback(editingId ? "Conta de água atualizada." : "Conta de água adicionada.");
     setPendingDelete(null);
     resetForm();
@@ -104,12 +113,13 @@ function WaterPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
     if (pendingDelete !== id) { setPendingDelete(id); return; }
-    setVoltara((previousState) => ({
+    setFeedback("");
+    if (!await setVoltara((previousState) => ({
       ...previousState,
       waterBills: previousState.waterBills.filter((bill) => bill.id !== id),
-    }));
+    }))) return;
     if (editingId === id) resetForm();
     setPendingDelete(null);
     setFeedback("Conta de água excluída.");

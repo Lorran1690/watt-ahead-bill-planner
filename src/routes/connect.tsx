@@ -265,18 +265,18 @@ function Conversation({pair}:{pair:Pair}){
   if(which==="favorite")setFavorite(next);else setPinned(next);
   try{localStorage.setItem("voltara:connect:prefs:"+pair.scope,JSON.stringify({favorite:which==="favorite"?next:favorite,pinned:which==="pinned"?next:pinned}));}catch{report(Error("Não foi possível salvar a preferência neste aparelho."));}
  }
- function addShopping(view:ViewMessage){
+ async function addShopping(view:ViewMessage){
   if(!view.payload?.text.trim()||getCloudStatus().phase!=="online")return report(Error("Conecte a casa para adicionar à lista."));
   const title=window.prompt("Nome do produto",view.payload.text.trim().slice(0,120));if(!title)return;
   const price=window.prompt("Preço estimado por unidade (R$)","");if(price===null)return;
   const cents=parseCents(price);if(!cents)return report(Error("Informe um preço válido."));
   try{
    const item=financeSchema.parse({id:"chat-"+view.row.id,type:"shopping",title,quantity:1,unitCents:cents,checked:false,purchased:false});
-   setVoltara(s=>{
+   if(!await setVoltara(s=>{
     const list=s.finance??[];if(list.some(p=>p.id===item.id))throw Error("Mensagem já adicionada à lista.");
     if(list.length>=5000)throw Error("Limite de registros.");
     return {...s,finance:[...list,item]};
-   });
+   }))return;
   }catch(e){report(e);}
  }
  useEffect(()=>{

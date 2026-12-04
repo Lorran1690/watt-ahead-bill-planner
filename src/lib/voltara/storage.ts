@@ -138,24 +138,20 @@ export function normalizeState(raw: unknown): VoltaraState {
   return { version: 1, settings, appliances, bills, waterBills, expenses, residualUncertainty, ...(raw.finance === undefined ? {} : { finance: normalizeFinance(raw.finance) }) };
 }
 
-export function loadState(kv: KV | null): VoltaraState {
-  if (!kv) return defaultState();
-  try {
-    const saved = kv.getItem(STORAGE_KEY);
-    if (!saved) return defaultState();
-    const state = normalizeState(JSON.parse(saved));
-    return isUntouchedLegacyProfile(state) ? defaultState() : state;
-  } catch {
-    return defaultState();
-  }
+export function readStoredState(kv: KV): VoltaraState {
+  const saved = kv.getItem(STORAGE_KEY);
+  if (!saved) return defaultState();
+  const state = normalizeState(JSON.parse(saved));
+  return isUntouchedLegacyProfile(state) ? defaultState() : state;
 }
 
-export function saveState(kv: KV | null, state: VoltaraState): void {
-  try {
-    kv?.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Navegação privada, armazenamento desabilitado ou cota esgotada.
-  }
+export function loadState(kv: KV | null): VoltaraState {
+  try { return kv ? readStoredState(kv) : defaultState(); }
+  catch { return defaultState(); }
+}
+
+export function saveState(kv: KV, state: VoltaraState): void {
+  kv.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
 export function parseBackup(text: string): VoltaraState {

@@ -157,17 +157,17 @@ function House3DPage() {
           <Panel title="Aparelhos por ambiente" hint="Associe um aparelho ao cômodo e selecione o marcador na maquete ou na lista.">
             {selected&&<div className="space-y-3">
               <label className="block text-sm">Vincular aparelho ao cômodo
-                <select value="" disabled={!canEdit} className="mt-1 min-h-11 w-full rounded-lg border bg-background p-2" onChange={e=>{const id=e.target.value;if(!id)return;setVoltara(s=>({...s,appliances:s.appliances.map(a=>a.id===id?{...a,room:selected}:a)}));setDeviceId(id);}}>
+                <select value="" disabled={!canEdit} className="mt-1 min-h-11 w-full rounded-lg border bg-background p-2" onChange={async e=>{const id=e.target.value;if(!id)return;if(await setVoltara(s=>({...s,appliances:s.appliances.map(a=>a.id===id?{...a,room:selected}:a)})))setDeviceId(id);}}>
                   <option value="">Selecione um aparelho</option>{state.appliances.filter(a=>a.room!==selected).map(a=><option key={a.id} value={a.id}>{a.name}{a.room?" (mover)":""}</option>)}
                 </select>
               </label>
               {assigned.map((a,i)=><Button key={a.id} className="mr-1 mb-1 max-w-full whitespace-normal h-auto" variant={a.id===deviceId?"default":"outline"} size="sm" onClick={()=>setDeviceId(a.id)}>{i+1}. {a.name}</Button>)}
               {device&&<div className="rounded-xl border p-3 space-y-2 text-sm">
                 <strong>{device.name}</strong>
-                <p>{device.enabled?"Ativo":"Desativado"} • {estimate?.kwh.toFixed(2)??"0"} kWh/mês • {money(estimate?.cost??0)} estimados</p>
+                <p>{device.enabled?"Ativo":"Desativado"} • {estimate?.kwh.toFixed(2)??"0"} kWh/mês{state.settings.tariff > 0 && estimate ? " • " + money(estimate.cost) + " estimados" : ""}</p>
                 <p>{device.kind==="power"?device.watts+" W • "+device.hoursPerDay+" h/dia (rotina detalhada pode variar)":device.kind==="monthly"?device.kwhPerMonth+" kWh de etiqueta/mês":device.kwhPerUse+" kWh por uso • "+device.usesPerWeek+" usos/semana"}</p>
                 <p className="text-xs text-muted-foreground">O custo é estimado pela tarifa configurada, sem duplicar o total da conta.</p>
-                <div className="flex flex-wrap gap-2"><Button asChild size="sm" variant="outline"><Link to="/aparelhos">Editar aparelho</Link></Button><Button asChild size="sm" variant="outline"><Link to="/financas">Manutenção</Link></Button><Button size="sm" variant="ghost" disabled={!canEdit} onClick={()=>{setVoltara(s=>({...s,appliances:s.appliances.map(a=>a.id===device.id?{...a,room:undefined}:a)}));setDeviceId(null);}}>Desvincular</Button></div>
+                <div className="flex flex-wrap gap-2"><Button asChild size="sm" variant="outline"><Link to="/aparelhos">Editar aparelho</Link></Button><Button asChild size="sm" variant="outline"><Link to="/financas">Manutenção</Link></Button><Button size="sm" variant="ghost" disabled={!canEdit} onClick={async()=>{if(await setVoltara(s=>({...s,appliances:s.appliances.map(a=>a.id===device.id?{...a,room:undefined}:a)})))setDeviceId(null);}}>Desvincular</Button></div>
               </div>}
               {!assigned.length&&<p className="text-xs text-muted-foreground">Nenhum aparelho associado a este ambiente.</p>}
             </div>}

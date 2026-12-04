@@ -5,6 +5,7 @@ import { disconnectAfterAuthLoss, findMyHousehold, startHouseholdSync, getCloudS
 import { useHydrated } from "@tanstack/react-router";
 import { startVoltaraPwa } from "@/lib/voltara/pwa";
 import { clearConnectPushOnSignOut } from "@/lib/voltara/connect-push";
+import { useVoltaraStorageIssue } from "@/lib/voltara/store";
 import { useConnectUnread } from "@/lib/voltara/connect-unread";
 import { startFamilyPresence } from "@/lib/voltara/presence";
 import { CalendarClock, Download, FlaskConical, Droplets, Gauge, House, Menu, Plug, Receipt, Settings, Users, Wallet, ChartPie, MessageCircle } from "lucide-react";
@@ -92,6 +93,7 @@ function Logo() {
 }
 
 export function AppShell() {
+  const storageIssue = useVoltaraStorageIssue();
   const hydrated = useHydrated();
   const sync = useCloudStatus();
   useEffect(() => {
@@ -145,6 +147,7 @@ export function AppShell() {
 
       <main id="voltara-main" className="min-w-0 px-3 pb-[calc(6.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-5 md:ml-20 md:px-8 md:pb-12 md:pt-8 lg:ml-56">
         <div className="mx-auto min-w-0 max-w-6xl">
+          {storageIssue && <p role="alert" className="mb-4 break-words rounded-xl border border-destructive/50 bg-card p-3 text-sm text-destructive">{storageIssue}</p>}
           {hydrated ? <Outlet /> : <div className="h-64 animate-pulse rounded-2xl bg-card" aria-label="Carregando" />}
         </div>
       </main>
