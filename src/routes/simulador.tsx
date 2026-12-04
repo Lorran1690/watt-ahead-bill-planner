@@ -53,11 +53,12 @@ function Simulator() {
   const futureState = {
     ...state,
     appliances,
-    settings: { ...state.settings, tariff: Math.max(0.01, state.settings.tariff * (1 + tariffPercent / 100)) },
+    settings: { ...state.settings, tariff: state.settings.tariff > 0 ? Math.max(0.01, state.settings.tariff * (1 + tariffPercent / 100)) : 0 },
   };
   // Hold the unmeasured calibrated residual constant: recalibrating the simulated profile
   // would otherwise absorb apparent savings and invalidate the comparison.
   const scenario = forecastMonth(futureState, month, { residualPerDay: calibration.residualPerDay });
+  const hasTariff = state.settings.tariff > 0;
   const difference = scenario.cost - baseline.cost;
   const change = baseline.cost ? difference / baseline.cost : 0;
 
@@ -83,21 +84,21 @@ function Simulator() {
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">Previsão atual</p>
-          <p className="mt-1 text-2xl font-semibold tabular">{money(baseline.cost)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular">{hasTariff ? money(baseline.cost) : "—"}</p>
           <p className="text-xs text-muted-foreground">{kwh(baseline.kwh)}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">Novo cenário</p>
-          <p className="mt-1 text-2xl font-semibold tabular">{money(scenario.cost)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular">{hasTariff ? money(scenario.cost) : "—"}</p>
           <p className="text-xs text-muted-foreground">{kwh(scenario.kwh)}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">{difference <= 0 ? "Economia estimada" : "Aumento estimado"}</p>
           <p className={"mt-1 flex items-center gap-1 text-2xl font-semibold tabular " + (difference <= 0 ? "text-success" : "text-destructive")}>
             {difference <= 0 ? <TrendingDown className="size-5" /> : <TrendingUp className="size-5" />}
-            {money(Math.abs(difference))}
+            {hasTariff ? money(Math.abs(difference)) : "—"}
           </p>
-          <p className="text-xs text-muted-foreground">{pct(change)} na conta • {money(Math.abs(difference) * 12)} ao ano se mantido</p>
+          <p className="text-xs text-muted-foreground">{hasTariff ? `${pct(change)} na conta • ${money(Math.abs(difference) * 12)} ao ano se mantido` : "Informe sua tarifa em Configurações"}</p>
         </div>
       </div>
 

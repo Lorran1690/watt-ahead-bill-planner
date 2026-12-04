@@ -2,7 +2,7 @@ import type { Appliance, VoltaraState } from "./types";
 
 export const RESIDUAL_ID = "outros";
 
-export function defaultAppliances(): Appliance[] {
+export function legacyExampleAppliances(): Appliance[] {
   return [
     {
       id: "pc",
@@ -54,20 +54,22 @@ export function defaultAppliances(): Appliance[] {
   ];
 }
 
+export const legacyExampleReference = { tariff: 1.35, referenceValue: 220, referenceMonth: "2026-11" };
+
 export function defaultState(): VoltaraState {
   return {
     version: 1,
     settings: {
-      tariff: 1.35,
+      tariff: 0,
       fixedCharges: 0,
-      referenceValue: 220,
-      referenceMonth: "2026-11",
-      region: "RJ",
+      referenceValue: 0,
+      referenceMonth: "",
+      region: "",
       billingDay: null,
       chartType: "bar",
       showRange: true,
     },
-    appliances: defaultAppliances(),
+    appliances: [],
     bills: [],
     waterBills: [],
     expenses: [],
