@@ -15,11 +15,11 @@ export async function loadPair(house:string):Promise<Pair|null>{
  if(typeof result.data!=="string"||result.data===user.id)return null;
  return {house,me:user.id,peer:result.data,scope:[house,...[user.id,result.data].sort()].join(":")+":"+user.id};
 }
-export async function listMessages(pair:Pair,before?:string){
+export async function listMessages(pair:Pair,before?:Pick<Envelope,"created_at"|"id">){
  const c=client();let query=c.from("voltara_chat_messages").select("*").eq("household_id",pair.house)
   .or("and(sender_id.eq."+pair.me+",recipient_id.eq."+pair.peer+"),and(sender_id.eq."+pair.peer+",recipient_id.eq."+pair.me+")")
   .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(50);
- if(before)query=query.lt("created_at",before);
+ if(before?.created_at)query=query.or("created_at.lt."+before.created_at+",and(created_at.eq."+before.created_at+",id.lt."+before.id+")");
  const r=await query;if(r.error)throw r.error;return (r.data??[]) as Envelope[];
 }
 export async function listReceipts(pair:Pair,ids:string[]){
@@ -47,7 +47,7 @@ export async function queueMessage(pair:Pair,key:CryptoKey,payload:ChatPayload,b
  const base:Envelope={id:crypto.randomUUID(),household_id:pair.house,sender_id:pair.me,recipient_id:pair.peer,ciphertext:"",has_media:!!blob};
  const envelope=await sealMessage(key,base,payload);
  const media=blob?new Blob([await sealBytes(key,base,"media",new Uint8Array(await blob.arrayBuffer()))],{type:"application/octet-stream"}):undefined;
- const item:Queued={id:base.id,scope:pair.scope,envelope,media,queuedAt:Date.now()};
+ const item:Queued={id:base.id,scope:pair.scope,envelope,...(media?{media}:{}),queuedAt:Date.now()};
  await enqueue(item);return item;
 }
 export async function flushMessages(pair:Pair,active:()=>boolean,onConfirmed?:(row:Envelope)=>void){
@@ -82,12 +82,16 @@ export async function flushMessages(pair:Pair,active:()=>boolean,onConfirmed?:(r
   if(active()){onConfirmed?.(confirmed.data as Envelope);void notifyConnectPush(pair,e.id);}
  }
 }
-export async function readMedia(key:CryptoKey,e:Envelope,p:ChatPayload){
+export async function readMedia(key:CryptoKey,e:Envelope,p:ChatPayload,local?:Blob){
  if(!p.media)throw Error("Mensagem sem anexo.");
- const r=await client().storage.from(bucketName).download(mediaPath(e));
- if(r.error||!r.data)throw Error("Anexo indisponível.");
- if(r.data.size!==p.media.size+28)throw Error("Tamanho do anexo inválido.");
- const bytes=await openBytes(key,e,"media",new Uint8Array(await r.data.arrayBuffer()));
+ let encrypted=local;
+ if(!encrypted){
+  const r=await client().storage.from(bucketName).download(mediaPath(e));
+  if(r.error||!r.data)throw Error("Anexo indisponível.");
+  encrypted=r.data;
+ }
+ if(encrypted.size!==p.media.size+28)throw Error("Tamanho do anexo inválido.");
+ const bytes=await openBytes(key,e,"media",new Uint8Array(await encrypted.arrayBuffer()));
  if(bytes.length!==p.media.size)throw Error("Anexo inválido.");
  if(p.media.kind==="image"&&(bytes[0]!==255||bytes[1]!==216||p.media.mime!=="image/jpeg"))throw Error("Imagem inválida.");
  return new Blob([bytes],{type:p.media.mime});

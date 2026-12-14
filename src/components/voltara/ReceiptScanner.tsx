@@ -1,4 +1,4 @@
-import {useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Panel,Notice} from "@/components/voltara/ui";
@@ -19,7 +19,7 @@ async function shrink(file:File){
   return canvas;
  }finally{image.close();}
 }
-export function ReceiptScanner({initialFile=null}:{initialFile?:File|null} = {}){
+export function ReceiptScanner({initialFile=null,autoScan=false}:{initialFile?:File|null;autoScan?:boolean} = {}){
  const sync=useCloudStatus();
  const [file,setFile]=useState<File|null>(initialFile);
  const [busy,setBusy]=useState(false);
@@ -51,6 +51,10 @@ export function ReceiptScanner({initialFile=null}:{initialFile?:File|null} = {})
   }catch(e){setError(e instanceof Error?e.message:"Falha no reconhecimento local.");}
   finally{await worker?.terminate().catch(()=>{});setBusy(false);}
  }
+ const autoStarted=useRef(false);
+ useEffect(()=>{
+  if(autoScan&&initialFile&&!autoStarted.current){autoStarted.current=true;void scan();}
+ },[autoScan,initialFile]);
  async function save(e:FormEvent){
   e.preventDefault();setError("");
   if(!ready||saved||busy||writing.current)return;
